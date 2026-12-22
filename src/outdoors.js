@@ -43,7 +43,7 @@ export function setupAtmosphere(scene, renderer, sky) {
 }
 
 export function createOutdoors({ scene, camera, renderer, quality, sky, sun, compile, Sound, toast, isTouch, reduceMotion }) {
-  const q = { level: quality.level }, before = new Set(scene.children);
+  const q = { level: quality.level, detail: quality.set.detail ?? 1 }, before = new Set(scene.children);
   const bos = managed(() => createBosphorus({ quality: q, sky })), dragon = managed(() => createDragon({ quality: q }));
   scene.add(bos.root, dragon.root);
   dragon.root.position.set(DRAGON_HOME.x, DRAGON_HOME.y, DRAGON_HOME.z); dragon.root.rotation.y = DRAGON_HOME.yaw; dragon.root.updateMatrixWorld(true);
@@ -68,7 +68,9 @@ export function createOutdoors({ scene, camera, renderer, quality, sky, sun, com
       scene.add(...parts); scene.background = null; ready = true;
     },
     get flying() { return flight.active; },
-    setQuality(level) { bos.setQuality({ level }); dragon.setQuality({ level }); },
+    setQuality(level) { q.level = level; bos.setQuality({ level, detail: q.detail }); dragon.setQuality({ level }); },
+    /** Görüş mesafesi: kalite kademesi düşünce uzaktaki şehir ve ağaçlar seyrelir. */
+    setDetail(detail) { if (detail === q.detail) return; q.detail = detail; bos.setQuality({ level: q.level, detail }); },
     /** İlk etkileşim alıştırır, sonraki biniş başlatır. Dönüş: biniş başladı mı? */
     touch() {
       if (!ready) return false;

@@ -7,7 +7,7 @@ export interface Landing { phase: "glide" | "final" | "done"; t: number; dur: nu
 /** Kök noktası ile gövde merkezi arasındaki yükseklik. */
 export const ROOT_DROP = 1.6;
 const AWAY = 98, HIGH = 26, GLIDE_MAX = 45;
-const inp: FlightInput = { turn: 0, pitch: 0, aimX: 0, aimY: 0, flap: false, boost: false };
+const inp: FlightInput = { turn: 0, pitch: 0, aimX: 0, aimY: 0, flap: false, boost: false, hover: false };
 
 export const startLanding = (): Landing => ({ phase: "glide", t: 0, dur: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0 });
 

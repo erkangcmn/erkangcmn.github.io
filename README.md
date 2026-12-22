@@ -25,4 +25,6 @@ Erkan Göçmen'in kişisel portfolyo sitesi: https://erkangcmn.github.io/
 
 `pnpm install`, ardından `pnpm dev`. Yayın derlemesi `pnpm build` ile `dist/` klasörüne çıkar; `master` dalına gönderilen her değişikliği `.github/workflows/deploy.yml` kendiliğinden yayınlar.
 
-Kalite kademesi `?q=0`, `?q=1`, `?q=2` ile elle seçilebilir. `?debug=1` test kancasını açar.
+Kalite kademesi `?q=0`, `?q=1`, `?q=2` ile elle seçilebilir; kasan bir makinede `?q=0` en hafifidir. Kademe kare süresine göre kendiliğinden de iner: önce parlama, sonra açık havanın görüş mesafesi (`detail`), çimen ve tüy, en sonda çözünürlük. `?debug=1` test kancasını açar.
+
+Uçuşta: `W A S D` yönlen, `Boşluk` kanat çırp, `Shift` hızlan, `X` havada askıda dur, `F` ateş, `Q` görevler, `C` kamera, `E` in.

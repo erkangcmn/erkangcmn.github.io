@@ -28,7 +28,7 @@ export function createFlight(opts: FlightOptions) {
   const position = new THREE.Vector3(), hallPos = new THREE.Vector3(HALL_BEACON.x, HALL_BEACON.y + 10, HALL_BEACON.z), goalPos = new THREE.Vector3(), aimPos = new THREE.Vector3(), up = new THREE.Vector3(), stand = new THREE.Vector3(), standEye = new THREE.Vector3(), standLook = new THREE.Vector3(), scl = new THREE.Vector3(), spot = { x: 0, y: 0, z: 0 };
   let mode: Mode = "off", t = 0, clock = 0, landing: Landing = startLanding(), done: (() => void) | null = null, fireT = 0, fireOn = 0, beat = 0, windT = 0, bumpT = 0, edgeSaid = false, autoFlap = 0, size = 9, firstRide = true, order = "YXZ" as THREE.EulerOrder;
 
-  const hud = createHud(opts.dom, isTouch, best, { quest: pick, list: openList, camera: toggleCamera, land: requestLanding });
+  const hud = createHud(opts.dom, isTouch, best, { quest: pick, list: openList, camera: toggleCamera, land: requestLanding, hover: toggleHover });
   const input = createInput(hud.pad, hud.stick, hud.knob, isTouch, act, () => hud.listOpen);
   const press = (k: Hold) => (e: PointerEvent) => { e.preventDefault(); input.held[k] = true; hud.buttons[k].classList.add("on"); try { hud.buttons[k].setPointerCapture(e.pointerId); } catch { /* sentetik olay */ } };
   const release = (k: Hold) => () => { input.held[k] = false; hud.buttons[k].classList.remove("on"); };
@@ -39,6 +39,7 @@ export function createFlight(opts: FlightOptions) {
     if (a === "escape") { if (hud.listOpen) openList(false); return; }
     if (mode !== "fly" && mode !== "land") return;
     if (a === "quests") openList(!hud.listOpen);
+    else if (a === "hover") toggleHover();
     else if (a === "land") { if (!hud.listOpen) requestLanding(); }
     else if (a === "camera") toggleCamera();
     else if (a === "restart") { if (q.id && mode === "fly") pick(q.id); }
@@ -51,16 +52,23 @@ export function createFlight(opts: FlightOptions) {
     hud.setGoalName(id === "tour" ? "Halka" : id === "tower" ? "Kız Kulesi" : id === "bridge" ? "Köprü altı" : id === "lanterns" ? "Fener" : ""); hud.say(id ? questDef(id).text : "Serbest uçuş", id ? 5 : 2.5);
   }
   function toggleCamera() { if (mode !== "fly") return; cam.to(cam.view === "chase" ? "rider" : "chase", calm ? 0.01 : 0.7); }
+  /** Askıda durma: ileri hız söner, yükseklik korunur. Hızlanma, iniş ve sınır kendiliğinden kapatır. */
+  function setHover(on: boolean, say = true) {
+    if (input.hover === on) return;
+    input.hover = on; hud.hover(on);
+    if (say) hud.say(on ? (isTouch ? "Askıda · yükselmek için Kanat" : "Askıda · yükselmek için Boşluk") : "Askıdan çıkıldı", 2.4);
+  }
+  function toggleHover() { if (mode !== "fly") return; setHover(!input.hover); }
   function cancelLanding() { if (landing.phase !== "glide") return; mode = "fly"; s.auto = false; s.aimPitch = 0; hud.landing(false); dragon.setState("flying"); hud.say("İniş iptal", 1.6); }
   function requestLanding() {
     if (mode === "land") { cancelLanding(); return; } if (mode !== "fly") return;
-    mode = "land"; landing = startLanding(); if (cam.view !== "chase") cam.to("chase", calm ? 0.01 : 0.8); hud.landing(true); hud.say("Ejderha sahile dönüyor", 4);
+    mode = "land"; setHover(false, false); landing = startLanding(); if (cam.view !== "chase") cam.to("chase", calm ? 0.01 : 0.8); hud.landing(true); hud.say("Ejderha sahile dönüyor", 4);
   }
   function mount(): Promise<void> {
     if (mode !== "off") return Promise.resolve();
     const r = dragon.root; home.x = r.position.x; home.y = r.position.y; home.z = r.position.z; order = r.rotation.order; r.updateWorldMatrix(true, true);
     home.yaw = new THREE.Euler().setFromQuaternion(r.quaternion, "YXZ").y; r.rotation.order = "YXZ";
-    Object.assign(s, createFlightState(home.x, home.y + ROOT_DROP, home.z, home.yaw)); s.speed = 0; flight.active = true; mode = "mount"; t = 0;
+    Object.assign(s, createFlightState(home.x, home.y + ROOT_DROP, home.z, home.yaw)); s.speed = 0; flight.active = true; mode = "mount"; t = 0; input.hover = false; hud.hover(false);
     new THREE.Box3().setFromObject(r).getSize(scl); size = Math.max(scl.x, scl.z); cam.begin(size, s); cam.to("rider", calm ? 0.01 : SEAT);
     dragon.setState("mounted"); hud.cover(true); fx.show(true); startQuest(q, null); input.attach(); window.addEventListener("keydown", trap, true); if (!isTouch) input.lock();
     return new Promise((res) => (done = res));
@@ -107,7 +115,7 @@ export function createFlight(opts: FlightOptions) {
     else if (e === "far") { hud.say("Kuleden uzaklaştın, tur baştan", 3); sound?.fail(); }
     else if (e === "done" && q.id) {
       if (q.id === "tour") fx.ringBurst(q.index, Math.sin(s.yaw) * s.speed, 0, Math.cos(s.yaw) * s.speed, calm); if (q.id === "lanterns") fx.lanternBurst(q.index);
-      const old = best[q.id], record = saveBest(best, q.id, q.value); hud.result(q.id, q.value, record && old !== undefined ? true : record); sound?.win();
+      const old = best[q.id], record = saveBest(best, q.id, q.value); hud.result(q.id, q.value, record, old); sound?.win();
     }
   }
 
@@ -122,6 +130,7 @@ export function createFlight(opts: FlightOptions) {
       else if (mode === "mount") stepMount(dt);
       else if (mode === "fly") {
         if (autoFlap > 0) { autoFlap -= dt; inp.flap = true; }
+        if (input.hover && (inp.boost || s.edge > 0.5)) setHover(false, false); // hızlanınca ve Boğaz'ın ucunda kendiliğinden çözülür
         stepFlight(s, inp, w, dt);
         if (s.edge > 0.2 && !edgeSaid) { edgeSaid = true; toast("Boğaz burada bitiyor, ejderha geri dönüyor"); } else if (s.edge === 0) edgeSaid = false;
         fireT -= dt; fireOn -= dt; if (input.fire && fireT <= 0) { fireT = 1.5; fireOn = 1.6; dragon.breatheFire(); cam.kick(0.12); }

@@ -5,10 +5,11 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 
+// detail: açık havadaki görüş mesafesi çarpanı (şehir, ağaçlar, anıtlar ve trafik ne kadar uzaktan çizilir).
 const LEVELS = [
-  { name: "Düşük", dpr: 1, bloom: false, grass: 0, leaves: 0.55, mirror: false, fur: 0 },
-  { name: "Orta", dpr: 1.1, bloom: false, grass: 5000, leaves: 0.8, mirror: true, fur: 3 },
-  { name: "Yüksek", dpr: 1.5, bloom: true, grass: 14000, leaves: 1, mirror: true, fur: 7 },
+  { name: "Düşük", dpr: 1, bloom: false, grass: 0, leaves: 0.55, mirror: false, fur: 0, detail: 0.5 },
+  { name: "Orta", dpr: 1.1, bloom: false, grass: 5000, leaves: 0.8, mirror: true, fur: 3, detail: 0.78 },
+  { name: "Yüksek", dpr: 1.4, bloom: true, grass: 14000, leaves: 1, mirror: true, fur: 7, detail: 1 },
 ];
 
 export function detectLevel(renderer, isTouch) {
@@ -20,7 +21,8 @@ export function detectLevel(renderer, isTouch) {
   if (isTouch) return (navigator.hardwareConcurrency || 4) >= 8 && (navigator.deviceMemory || 4) >= 6 ? 1 : 0;
   if (/intel/.test(gpu) && !/arc/.test(gpu)) return 1;
   if (/radeon\(tm\) graphics|radeon graphics|vega \d+ /.test(gpu)) return 1; // işlemciye tümleşik AMD
-  return (navigator.hardwareConcurrency || 4) >= 4 ? 2 : 1;
+  if (/ (mx\d{3}|gtx 10[56]0|gtx 9\d{2}|uhd|iris)/.test(gpu)) return 1;      // giriş seviyesi ayrık ve tümleşik
+  return (navigator.hardwareConcurrency || 4) >= 8 ? 2 : 1;
 }
 
 export class Quality {
@@ -72,20 +74,24 @@ export class Quality {
   sample(dt) {
     if (dt > 0.25) return;
     this.acc += dt; this.frames++;
-    if (this.acc < 1.5) return;
+    if (this.acc < 1) return;
     const ms = this.acc / this.frames * 1000; this.acc = 0; this.frames = 0;
     const now = this.renderer.getPixelRatio();
     this.late = this.late < 0 ? 0 : ms > 19.4 ? this.late + 1 : 0;
     if (this.late >= 2 && now > 0.81) { this.late = 0; this.zones[this.zone] = Math.max(0.8, now - (ms > 24 ? 0.2 : 0.1)); this.applyDpr(); return; }
+    if (ms > 34) { this.slow = 0; this.drop(); this.drop(); return; } // 30 fps'nin altı: beklemeden iki basamak
     this.slow = ms > 23 ? this.slow + 1 : 0;
     if (this.slow >= 2) { this.slow = 0; this.drop(); }
   }
   drop() {
-    const s = this.set;
+    const s = this.set, air = this.zone === "air";
     if (this.composer && this.bloom.enabled) this.bloom.enabled = s.bloom = false; // composer kalır: kaldırmak her şeyi yeniden derletir
+    else if (air && s.detail > 0.74) s.detail = 0.68;                              // uçarken yük uzaktaki şehirde: önce görüş mesafesi iner
     else if (s.grass > 3000 || s.fur) { s.grass = Math.min(s.grass, 3000); s.fur = 0; }
+    else if (s.detail > 0.52) s.detail = 0.46;
     else if (this.dpr > 1) { this.dpr = Math.max(1, this.dpr - 0.25); this.applyDpr(); }
     else if (s.mirror) s.mirror = false;
+    else if (s.detail > 0.3) s.detail = 0.3;
     else if (s.grass) s.grass = 0;
     else if (this.dpr > 0.7) { this.dpr = Math.min(this.dpr, 0.8) - 0.1; this.applyDpr(); }
     else return;

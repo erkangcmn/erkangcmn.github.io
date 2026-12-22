@@ -4373,7 +4373,7 @@ function buildOutdoors() {
 /** Hayvanları kurar; derlenince sahneye giren bir söz döner. */
 function buildAnimals() {
   const before = new Set(scene.children); life = buildLife({ scene, street, quality, Sound, std, toast, reduceMotion, hall: { obstacles, machines } });
-  quality.onDrop = (s) => { street.applyQuality(s); life.list.forEach((c) => (c.noFur = !s.fur)); if (!s.grass) outdoors.setQuality(0); layout(); };
+  quality.onDrop = (s) => { street.applyQuality(s); life.list.forEach((c) => (c.noFur = !s.fur)); outdoors.setDetail(s.detail); if (!s.grass) outdoors.setQuality(0); layout(); };
   actInside = [...hitBoxes, ...frameMeshes, ...life.list.filter((c) => c.indoor).map((c) => c.hit)];
   actOutside = [outdoors.dragon.hit, ...street.interactives, ...life.list.filter((c) => !c.indoor).map((c) => c.hit)];
   const parts = scene.children.filter((o) => !before.has(o)), hold = new THREE.Group(); hold.add(...parts); singlePass(hold);

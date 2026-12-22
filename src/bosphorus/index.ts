@@ -44,21 +44,22 @@ export function createBosphorus(opts: { quality: QualitySet; sky: THREE.Texture 
   const traffic = buildTraffic(lights); root.add(traffic); root.add(buildLights(lights.d)); const life = buildLife(root, water.wakes, water.wakeW, flightColliders);
 
   function setQuality(q: QualitySet) {
-    const low = q.level === 0; level = q.level; life.setLevel(q.level);
+    const low = q.level === 0; level = q.level; det = q.detail ?? det; life.setLevel(q.level);
     if (!!water.mat.defines.FULL === low) { if (low) delete water.mat.defines.FULL; else water.mat.defines.FULL = 1; water.mat.needsUpdate = true; }
   }
   // Karıştırılmış sıradan çizilen kısım uzaklıkla azalır: sisin içindeki binalar tek tek eksilir, göze çarpmaz
   const cityBox = sectors.map((_, i) => { const b = new THREE.Box3(); city[i].geometry.computeBoundingBox(); return b.copy(city[i].geometry.boundingBox!); }), treeBox = trees.map((t) => t.boundingBox!);
-  let level = opts.quality.level;
+  let level = opts.quality.level, det = opts.quality.detail ?? 1;
   // Büyük parçaların sınır küresi izleyiciyi içine alır; sıkı kutuyla elemek arkadaki kıyıyı hiç çizdirmez
   const cull = root.children.filter((o): o is THREE.Mesh => (o as THREE.Mesh).isMesh && /^(city|terrain|landmarks|shore-near|mosques|trees-[bc]|bridge)/.test(o.name)).map((o) => { const im = o as THREE.InstancedMesh; o.frustumCulled = false; if (im.isInstancedMesh) return { o, b: im.boundingBox! }; o.geometry.computeBoundingBox(); return { o, b: o.geometry.boundingBox! }; });
   const frustum = new THREE.Frustum(), pv = new THREE.Matrix4();
   const coarseBox = coarse.map((m) => (m.geometry.computeBoundingBox(), m.geometry.boundingBox!));
   function detail(p: THREE.Vector3, camera: THREE.PerspectiveCamera) {
     camera.updateMatrixWorld(); frustum.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); for (let i = 0; i < cull.length; i++) cull[i].o.visible = frustum.intersectsBox(cull[i].b);
-    for (let i = 0; i < coarse.length; i++) { const g = coarse[i].geometry; g.drawRange.count = coarseBox[i].distanceToPoint(p) > 300 ? g.userData.coarse : Infinity; }
-    for (let i = 0; i < city.length; i++) { const f = THREE.MathUtils.clamp(1.2 - cityBox[i].distanceToPoint(p) / 760, 0.38, 1) * (level === 0 ? 0.5 : 1), g = city[i].geometry; g.drawRange.count = Math.floor((g.index!.count * f) / 3) * 3; }
-    for (let i = 0; i < trees.length; i++) if (trees[i].name !== "trees-near") trees[i].count = Math.floor(treeCount[i] * THREE.MathUtils.clamp(1.15 - treeBox[i].distanceToPoint(p) / 580, 0.3, 1) * (level === 0 ? 0.5 : 1));
+    for (let i = 0; i < coarse.length; i++) { const g = coarse[i].geometry; g.drawRange.count = coarseBox[i].distanceToPoint(p) > 300 * det ? g.userData.coarse : Infinity; }
+    // det küçülünce yalnız uzak taraf seyrelir: yakındaki binalar ve ağaçlar olduğu gibi kalır
+    for (let i = 0; i < city.length; i++) { const f = THREE.MathUtils.clamp(1.2 - cityBox[i].distanceToPoint(p) / (760 * det), 0.38 * det, 1) * (level === 0 ? 0.5 : 1), g = city[i].geometry; g.drawRange.count = Math.floor((g.index!.count * f) / 3) * 3; }
+    for (let i = 0; i < trees.length; i++) if (trees[i].name !== "trees-near") trees[i].count = Math.floor(treeCount[i] * THREE.MathUtils.clamp(1.15 - treeBox[i].distanceToPoint(p) / (580 * det), 0.3 * det, 1) * (level === 0 ? 0.5 : 1));
   }
   setQuality(opts.quality); mark("rest"); root.userData.buildMs = performance.now() - t0; root.userData.marks = marks;
 
@@ -80,8 +81,8 @@ export function createBosphorus(opts: { quality: QualitySet; sky: THREE.Texture 
       const f = scene?.fog; if (f) { U.uFogCol.value.copy(f.color); if ((f as THREE.FogExp2).isFogExp2) U.uFogDens.value = (f as THREE.FogExp2).density; }
       U.uTime.value += ctx.dt * (ctx.reduceMotion ? 0.5 : 1); life.update(ctx);
       // meydan uzaktan küçücük: gölge geçişi ve yakın ağaçlar yalnız yaklaşınca
-      const p = ctx.camera.position, close = hyp(p.x - 50, p.y, p.z - 26); for (let i = 0; i < 4; i++) { near[i].castShadow = i < 3 && close < 70 && (i !== 1 || p.x > 50); near[i].visible = close < (i === 2 ? 170 : 600); const g = near[i].geometry; g.drawRange.count = close > 130 ? g.userData.coarse : Infinity; }
-      traffic.visible = Math.abs(p.z - BRIDGE.z) < 420; detail(p, ctx.camera);
+      const p = ctx.camera.position, close = hyp(p.x - 50, p.y, p.z - 26); for (let i = 0; i < 4; i++) { near[i].castShadow = i < 3 && close < 70 && (i !== 1 || p.x > 50); near[i].visible = close < (i === 2 ? 170 : 600) * det; const g = near[i].geometry; g.drawRange.count = close > 130 * det ? g.userData.coarse : Infinity; }
+      traffic.visible = Math.abs(p.z - BRIDGE.z) < 420 * det; detail(p, ctx.camera);
     },
   };
 }

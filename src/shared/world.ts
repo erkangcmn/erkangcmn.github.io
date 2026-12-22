@@ -23,7 +23,7 @@ export const SUN_DIR = new THREE.Vector3(0.93, 0.15, -0.33).normalize();
 export const PALETTE = { sun: 0xffa463, skyTop: 0x27345f, horizon: 0xf0926a, fog: 0x8a6f86, ambientSky: 0x7788c4, ambientGround: 0x3a2b30 };
 
 export interface FrameCtx { dt: number; t: number; camera: THREE.PerspectiveCamera; player: THREE.Vector3; reduceMotion: boolean }
-export interface QualitySet { level: 0 | 1 | 2 }
+export interface QualitySet { level: 0 | 1 | 2; /** Görüş mesafesi çarpanı 0..1; verilmezse 1. */ detail?: number }
 /** x,z noktasındaki zemin yüksekliği ve suyun üstünde olup olmadığı. */
 export type GroundFn = (x: number, z: number) => { y: number; water: boolean };
 export interface Solid { kind: "box"; x0: number; x1: number; z0: number; z1: number; y0?: number; y1?: number }

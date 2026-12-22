@@ -22,6 +22,11 @@ const CSS = `
 .fl .fl-q i::after{content:"";display:block;height:100%;background:#18e0ff;transform:scaleX(var(--p,0));transform-origin:0 0;transition:transform .3s}
 .fl .fl-row{display:flex;gap:6px}
 .fl .fl-row button{min-width:44px;height:36px;padding:0 12px;font-size:12px}
+.fl .fl-row button.on{background:#ffb000;border-color:#ffb000;color:#1c1100}.fl .fl-row button.on kbd{color:#1c1100}
+.fl .fl-q{position:relative}
+.fl .fl-q u{grid-column:1/-1;text-decoration:none;font:600 12px/1.3 var(--fl-ff);color:#8f8ca2;display:flex;align-items:center;gap:6px}
+.fl .fl-q u i{all:unset;width:9px;height:9px;border-radius:50%;background:var(--m,rgba(255,255,255,.3));box-shadow:0 0 7px var(--m,transparent);flex:none}
+.fl .fl-q u[data-m=gold]{--m:#ffc23a}.fl .fl-q u[data-m=silver]{--m:#cfd6e6}.fl .fl-q u[data-m=bronze]{--m:#d08350}
 .fl .fl-live{margin:0;padding:7px 12px;border-radius:9px;background:rgba(10,10,18,.62);font:600 14px/1.35 var(--fl-ff);opacity:0;transition:opacity .25s;pointer-events:none}
 .fl .fl-live.on{opacity:1}.fl .fl-live:empty{padding:0;margin-top:-8px}
 .fl .fl-card{padding:12px 14px;border-radius:12px;background:var(--fl-glass);border:1px solid var(--fl-line);display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:center;animation:fl-in .35s cubic-bezier(.2,.9,.3,1.15)}
@@ -52,6 +57,7 @@ const CSS = `
 .fl .fl-list .it{display:grid;grid-template-columns:26px 1fr auto;gap:3px 12px;align-items:center;width:100%;min-height:60px;margin-top:6px;padding:10px 12px;text-align:left;background:rgba(255,255,255,.045)}
 .fl .fl-list .it[aria-pressed=true]{border-color:#18e0ff}
 .fl .fl-list em{width:24px;height:24px;grid-row:1/3}
+.fl .fl-list .it i{grid-column:2/4;font-style:normal;font:600 12px/1.4 var(--fl-ff);color:#8f8ca2;letter-spacing:0}
 .fl .fl-list .it b{font-size:15px;letter-spacing:.01em}.fl .fl-list .it u{text-decoration:none;font-size:13px;color:#ffb000;font-variant-numeric:tabular-nums}
 .fl .fl-list .it span{grid-column:2/4;font:500 13px/1.4 var(--fl-ff);letter-spacing:0;color:#b9b6ca;white-space:normal}
 .fl .fl-stick,.fl .fl-btns{display:none}
@@ -77,20 +83,22 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", html = ""):
 
 interface Marker { root: HTMLElement; ar: SVGElement; name: HTMLElement; num: HTMLElement; last: number; shown: boolean; sx: number; sy: number }
 export type Hud = ReturnType<typeof createHud>;
-export function createHud(dom: HTMLElement, isTouch: boolean, best: Best, on: { quest(id: QuestId | null): void; list(open: boolean): void; camera(): void; land(): void }) {
+export function createHud(dom: HTMLElement, isTouch: boolean, best: Best, on: { quest(id: QuestId | null): void; list(open: boolean): void; camera(): void; land(): void; hover(): void }) {
   let style = document.getElementById("fl-css"); if (!style) { style = el("style"); style.id = "fl-css"; style.textContent = CSS; document.head.append(style); }
   const root = el("section", isTouch ? "fl touch" : "fl"); root.setAttribute("aria-label", "Ejderha uçuşu"); root.hidden = true;
-  const pad = el("div", "fl-pad"), top = el("div", "fl-top"), q = el("button", "fl-q", "<b></b><span></span><i></i>"), row = el("div", "fl-row"), live = el("p", "fl-live"), card = el("div", "fl-card", '<em data-m=""></em><strong></strong><span></span><small></small>');
+  const pad = el("div", "fl-pad"), top = el("div", "fl-top"), q = el("button", "fl-q", "<b></b><span></span><u data-m=\"\" hidden><i></i><em></em></u><i></i>"), row = el("div", "fl-row"), live = el("p", "fl-live"), card = el("div", "fl-card", '<em data-m=""></em><strong></strong><span></span><small></small>');
   q.setAttribute("aria-haspopup", "dialog"); q.title = "Görevler (Q)"; live.setAttribute("role", "status"); live.setAttribute("aria-live", "polite"); card.hidden = true;
-  const bList = el("button", "", "Görevler<kbd>Q</kbd>"), bCam = el("button", "", "Kamera<kbd>C</kbd>"), bLand = el("button", "", "<span>İn</span><kbd>E</kbd>"); row.append(bList, bCam, bLand); top.append(q, row, live, card);
+  const bList = el("button", "", "Görevler<kbd>Q</kbd>"), bCam = el("button", "", "Kamera<kbd>C</kbd>"), bHover = el("button", "", "Askıda<kbd>X</kbd>"), bLand = el("button", "", "<span>İn</span><kbd>E</kbd>");
+  bHover.title = "Havada asılı dur (X)"; bHover.setAttribute("aria-pressed", "false"); row.append(bList, bCam, bHover, bLand); top.append(q, row, live, card);
   const inst = el("div", "fl-inst", '<div><b>0</b><small>km/sa</small></div><div class="fl-st" role="meter" aria-label="Hızlanma gücü" aria-valuemin="0" aria-valuemax="100"></div><div><b>0</b><small>m</small></div>');
-  const help = el("p", "fl-help", "Fareyle yönlen<kbd>W A S D</kbd>uç<kbd>Boşluk</kbd>kanat çırp<kbd>Shift</kbd>hızlan<kbd>F</kbd>ateş"), aim = el("div", "fl-aim");
+  const help = el("p", "fl-help", "Fareyle yönlen<kbd>W A S D</kbd>uç<kbd>Boşluk</kbd>kanat çırp<kbd>Shift</kbd>hızlan<kbd>X</kbd>askıda dur<kbd>F</kbd>ateş"), aim = el("div", "fl-aim");
   const stick = el("div", "fl-stick", "<i></i>"), btns = el("div", "fl-btns"); stick.setAttribute("aria-hidden", "true");
   const fire = el("button", "fire", "Ateş"), boost = el("button", "boost", "Hızlan"), flap = el("button", "flap", "Kanat"), gapEl = el("span"); btns.append(gapEl, fire, boost, flap);
   const list = el("div", "fl-list"); list.setAttribute("role", "dialog"); list.setAttribute("aria-label", "Görevler"); list.hidden = true;
   const head = el("header", "", "<h2>Görevler</h2>"), close = el("button", "", "✕"); close.setAttribute("aria-label", "Listeyi kapat"); head.append(close); list.append(head);
   const items = [...QUESTS.map((d) => ({ id: d.id as QuestId | null, title: d.title, text: d.text })), { id: null as QuestId | null, title: "Serbest uçuş", text: "Görev yok, Boğaz senin." }].map((d) => {
-    const b = el("button", "it", '<em data-m=""></em><b></b><u></u><span></span>'); b.children[1].textContent = d.title; b.children[3].textContent = d.text; if (!d.id) (b.children[0] as HTMLElement).style.visibility = "hidden"; b.addEventListener("click", () => on.quest(d.id)); list.append(b); return { id: d.id, b };
+    const b = el("button", "it", '<em data-m=""></em><b></b><u></u><span></span><i></i>'); b.children[1].textContent = d.title; b.children[3].textContent = d.text;
+    if (d.id) { const q0 = QUESTS.find((x) => x.id === d.id)!; b.children[4].textContent = `Altın ${q0.unit === "m" ? "≤" : "≤"} ${formatValue(d.id, q0.limits[0])} · Gümüş ≤ ${formatValue(d.id, q0.limits[1])}`; } if (!d.id) (b.children[0] as HTMLElement).style.visibility = "hidden"; b.addEventListener("click", () => on.quest(d.id)); list.append(b); return { id: d.id, b };
   });
   const marker = (color: string, name: string): Marker => {
     const m = el("div", "fl-mk", `<svg viewBox="-11 -11 22 22" aria-hidden="true"><path class="dot" d="M0-6 6 0 0 6-6 0Z" fill="none" stroke="${color}" stroke-width="2.4"/><path class="ar" d="M0-10 7 6 0 2.5-7 6Z" fill="${color}"/></svg><span></span><b></b>`); m.children[1].textContent = name; m.hidden = true;
@@ -100,10 +108,11 @@ export function createHud(dom: HTMLElement, isTouch: boolean, best: Best, on: { 
   root.append(pad, hall.root, goal.root, aim, top, inst, help, stick, btns, list); dom.append(root);
   // fareyle basılan düğme odağı tutmasın, yoksa Boşluk kanat yerine düğmeyi çalıştırır
   root.addEventListener("click", (e) => { if (e.detail > 0 && document.activeElement instanceof HTMLElement && root.contains(document.activeElement)) document.activeElement.blur(); });
-  q.addEventListener("click", () => on.list(true)); bList.addEventListener("click", () => on.list(true)); close.addEventListener("click", () => on.list(false)); bCam.addEventListener("click", on.camera); bLand.addEventListener("click", on.land);
+  q.addEventListener("click", () => on.list(true)); bList.addEventListener("click", () => on.list(true)); close.addEventListener("click", () => on.list(false)); bCam.addEventListener("click", on.camera); bHover.addEventListener("click", on.hover); bLand.addEventListener("click", on.land);
 
   const v = new THREE.Vector3(), spd = inst.children[0].children[0], st = inst.children[1] as HTMLElement, alt = inst.children[2].children[0], qb = q.children[0], qs = q.children[1];
-  let lastSpd = -1, lastAlt = -1, lastSt = -1, lastQ = "", sayT = 0, cardT = 0, helpT = 0, tick = 0, wasTired = false;
+  const qu = q.children[2] as HTMLElement;
+  let lastSpd = -1, lastAlt = -1, lastSt = -1, lastQ = "", lastNote = "", sayT = 0, cardT = 0, helpT = 0, tick = 0, wasTired = false;
   function place(m: Marker, p: THREE.Vector3 | null, camera: THREE.PerspectiveCamera, dist: number, W: number, H: number) {
     if (!p) { if (m.shown) { m.shown = false; m.root.hidden = true; } return; }
     if (!m.shown) { m.shown = true; m.root.hidden = false; }
@@ -120,7 +129,8 @@ export function createHud(dom: HTMLElement, isTouch: boolean, best: Best, on: { 
     root, pad, stick, knob: stick.firstElementChild as HTMLElement, buttons: { fire, boost, flap },
     /** Biniş ve iniş dahil bütün uçuş boyunca sitenin kendi arayüzünü gizler. */
     cover(on: boolean) { document.body.classList.toggle("flying", on); },
-    show(open: boolean) { root.hidden = !open; if (open) { helpT = 16; help.style.opacity = "1"; card.hidden = true; lastQ = ""; } },
+    show(open: boolean) { root.hidden = !open; if (open) { helpT = 16; help.style.opacity = "1"; card.hidden = true; lastQ = lastNote = ""; } },
+    hover(on: boolean) { bHover.classList.toggle("on", on); bHover.setAttribute("aria-pressed", String(on)); },
     landing(k: boolean, final = false) { root.classList.toggle("landing", k); bLand.firstElementChild!.textContent = k ? "Vazgeç" : "İn"; bLand.hidden = final; },
     openList(open: boolean, active: QuestId | null) {
       list.hidden = !open; top.hidden = open; q.setAttribute("aria-expanded", String(open)); if (!open) { (document.activeElement as HTMLElement | null)?.blur?.(); return; }
@@ -130,10 +140,11 @@ export function createHud(dom: HTMLElement, isTouch: boolean, best: Best, on: { 
     get listOpen() { return !list.hidden; },
     trap(e: KeyboardEvent) { if (e.key !== "Tab" || list.hidden) return; const f = [...list.querySelectorAll("button")], i = f.indexOf(document.activeElement as HTMLButtonElement); if (e.shiftKey ? i <= 0 : i === f.length - 1) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); } },
     say(text: string, sec = 3.2) { live.textContent = text; live.classList.add("on"); sayT = sec; },
-    result(id: QuestId, value: number, record: boolean) {
+    result(id: QuestId, value: number, record: boolean, old?: number) {
       const d = QUESTS.find((x) => x.id === id)!, m: Medal = medalFor(id, value); (card.children[0] as HTMLElement).dataset.m = m; card.children[1].textContent = `${d.title}: ${MEDAL_TR[m].toLocaleLowerCase("tr")} madalya`; card.children[2].textContent = formatValue(id, value);
       const [g, s] = d.limits, next = m === "gold" ? "" : `${m === "silver" ? "Altın" : "Gümüş"} için ${formatValue(id, m === "silver" ? g : s)}. `;
-      card.children[3].textContent = (record ? "Yeni rekorun. " : `Rekorun ${formatValue(id, best[id] ?? value)}. `) + next + (isTouch ? "Yeniden denemek için Görevler'i aç." : "Yeniden denemek için R."); card.hidden = false; cardT = 9; live.textContent = ""; live.classList.remove("on"); sayT = 0;
+      const gain = record && old !== undefined ? `Yeni rekorun, ${formatValue(id, old - value)} iyileştin. ` : record ? "Yeni rekorun. " : `Rekorun ${formatValue(id, best[id] ?? value)}. `;
+      card.children[3].textContent = gain + next + (isTouch ? "Yeniden denemek için Görevler'i aç." : "Yeniden denemek için R."); card.hidden = false; cardT = 9; live.textContent = ""; live.classList.remove("on"); sayT = 0;
     },
     hideCard() { card.hidden = true; },
     update(dt: number, camera: THREE.PerspectiveCamera, s: { speed: number; stamina: number; tired: boolean }, height: number, quest: QuestState, hallPos: THREE.Vector3, hallDist: number, goalPos: THREE.Vector3 | null, goalDist: number, aimPos: THREE.Vector3 | null) {
@@ -146,7 +157,19 @@ export function createHud(dom: HTMLElement, isTouch: boolean, best: Best, on: { 
       if (c !== lastSt) { lastSt = c; st.style.setProperty("--s", String(c / 100)); st.setAttribute("aria-valuenow", String(c)); } if (s.tired !== wasTired) { wasTired = s.tired; st.classList.toggle("tired", s.tired); }
       const d = quest.id && QUESTS.find((x) => x.id === quest.id), frac = d ? clamp(quest.count / d.goal, 0, 1) : 0;
       const text = !d ? "Görev seç" : (quest.id === "tower" ? `%${Math.floor(frac * 100)}` : quest.id === "bridge" ? (quest.done ? formatValue("bridge", quest.value) : "") : `${quest.count}/${d.goal}`) + (d.unit === "s" ? `  ${formatValue(d.id, quest.done ? quest.value : quest.time)}` : ""), key = (d ? d.id : "") + text;
-      if (key !== lastQ) { lastQ = key; qb.textContent = d ? d.title : "Serbest uçuş"; qs.textContent = text; q.style.setProperty("--p", String(frac)); (q.children[2] as HTMLElement).hidden = !d; }
+      // hangi madalyaya gidildiği uçarken görünür; süreli görevlerde bir üst madalyaya kalan da yazılır
+      let note = "", m: Medal | "" = "";
+      if (d) {
+        const now = quest.done ? quest.value : d.unit === "m" ? Math.max(0, height) : quest.time;
+        m = medalFor(d.id, now); const [g, sv] = d.limits;
+        if (quest.done) note = `${MEDAL_TR[m]} madalya`;
+        else if (d.unit === "m") note = m === "gold" ? "Altın yükseklikte, böyle geç" : `Altın için ${formatValue(d.id, g)} altına in`;
+        else note = m === "bronze" ? "Bronz madalya" : `${m === "gold" ? "Altın" : "Gümüş"} için ${formatValue(d.id, Math.max(0, (m === "gold" ? g : sv) - now))} kaldı`;
+      }
+      if (key !== lastQ || note !== lastNote) {
+        lastNote = note; qu.hidden = !note; if (note) { qu.dataset.m = m; (qu.children[1] as HTMLElement).textContent = note; }
+      }
+      if (key !== lastQ) { lastQ = key; qb.textContent = d ? d.title : "Serbest uçuş"; qs.textContent = text; q.style.setProperty("--p", String(frac)); (q.children[3] as HTMLElement).hidden = !d; }
     },
     setGoalName(n: string) { goal.name.textContent = n; },
     dispose() { root.remove(); document.body.classList.remove("flying"); document.getElementById("fl-css")?.remove(); },

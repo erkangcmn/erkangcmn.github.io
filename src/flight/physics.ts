@@ -4,12 +4,14 @@ import type { Collider, GroundFn } from "../shared/world";
 
 export interface FlightWorld { colliders: Collider[]; ground: GroundFn; waterY: number; bounds: { x0: number; x1: number; z0: number; z1: number; yMax: number } }
 /** turn/pitch tuş ve çubuk (-1..1, sağ/yukarı artı); aimX/aimY bu karedeki fare hareketi (radyan). */
-export interface FlightInput { turn: number; pitch: number; aimX: number; aimY: number; flap: boolean; boost: boolean }
+export interface FlightInput { turn: number; pitch: number; aimX: number; aimY: number; flap: boolean; boost: boolean; hover: boolean }
 export interface FlightState {
   x: number; y: number; z: number; yaw: number; pitch: number; roll: number; speed: number; yawRate: number;
   /** Kanat çırpmanın verdiği dikey hız ve çarpmanın ittiği hız. */
   lift: number; kx: number; ky: number; kz: number;
   stamina: number; tired: boolean; boosting: boolean; aimYaw: number; aimPitch: number; idle: number;
+  /** Askıda kalma payı 0..1: 1 iken ejderha havada çakılı durur. */
+  hover: number;
   /** Çıktılar: kanat gücü 0..1, bu karedeki çarpma şiddeti 0..1, su serpintisi 0..1, sınır baskısı 0..1. */
   flap: number; hit: number; skim: number; edge: number;
   stuck: number; deflect: number; deflectYaw: number;
@@ -34,7 +36,7 @@ export const wrap = (a: number) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2
 
 export function createFlightState(x: number, y: number, z: number, yaw: number): FlightState {
   return { x, y, z, yaw, pitch: 0, roll: 0, speed: 16, yawRate: 0, lift: 0, kx: 0, ky: 0, kz: 0, stamina: 1, tired: false, boosting: false, aimYaw: yaw, aimPitch: 0, idle: 0,
-    flap: 0, hit: 0, skim: 0, edge: 0, stuck: 0, deflect: 0, deflectYaw: yaw, clear: CLEAR_MIN, auto: false, byKey: true };
+    hover: 0, flap: 0, hit: 0, skim: 0, edge: 0, stuck: 0, deflect: 0, deflectYaw: yaw, clear: CLEAR_MIN, auto: false, byKey: true };
 }
 
 export interface Contact { nx: number; ny: number; nz: number; depth: number }
@@ -80,6 +82,10 @@ export function stepFlight(s: FlightState, inp: FlightInput, w: FlightWorld, dtI
   s.clear = Math.min(CLEAR_AIR, s.clear + dt * 0.5);
   // bitmemiş sayı gelirse oyunu bozma
   const turn = clamp(inp.turn || 0, -1, 1), pk = clamp(inp.pitch || 0, -1, 1), ax = clamp(inp.aimX || 0, -0.6, 0.6), ay = clamp(inp.aimY || 0, -0.6, 0.6);
+  // — askıda kalma: kanatlar çırpar, ileri hız sönümlenir, yükseklik korunur
+  const wantHover = !!inp.hover && !inp.boost && !s.auto && s.edge < 0.5;
+  s.hover += ((wantHover ? 1 : 0) - s.hover) * damp(wantHover ? 2.6 : 6, dt);
+  if (s.hover < 0.004) s.hover = 0;
 
   // — hedef yön: fare ve tuşlar
   const lookX = turn !== 0;
@@ -124,10 +130,15 @@ export function stepFlight(s: FlightState, inp: FlightInput, w: FlightWorld, dtI
   if (s.boosting) acc += Math.max(0, 15 * (1 - s.speed / 66));
   if (inp.flap) acc += 3.2;
   if (s.edge > 0.5 && s.speed > CRUISE) acc -= 12;
-  s.speed = clamp(s.speed + acc * dt, MIN_SPEED, MAX_SPEED);
-  const liftTo = inp.flap ? 9 * clamp((b.yMax - s.y) / 15, 0, 1) : -Math.max(0, 16 - s.speed) * 0.4;
+  if (s.hover > 0) acc = lerp(acc, -s.speed * 2.6, s.hover);
+  s.speed = clamp(s.speed + acc * dt, MIN_SPEED * (1 - s.hover), MAX_SPEED);
+  let liftTo = inp.flap ? 9 * clamp((b.yMax - s.y) / 15, 0, 1) : -Math.max(0, 16 - s.speed) * 0.4;
+  if (s.hover > 0) { // askıdayken yükseklik kendiliğinden korunur; kanat ve burun yukarı kaldırır
+    const climb = clamp((inp.flap ? 1 : 0) + pk, -1, 1);
+    liftTo = lerp(liftTo, climb > 0 ? climb * 7 * clamp((b.yMax - s.y) / 15, 0, 1) : climb * 6, s.hover);
+  }
   s.lift += (liftTo - s.lift) * damp(3, dt);
-  const flapTo = inp.flap ? 1 : clamp(0.1 + (s.boosting ? 0.75 : 0) + Math.max(0, s.pitch) * 1.1 + Math.max(0, 19 - s.speed) * 0.09, 0, 1) * (s.pitch < -0.25 ? 0.2 : 1);
+  const flapTo = Math.max(inp.flap ? 1 : clamp(0.1 + (s.boosting ? 0.75 : 0) + Math.max(0, s.pitch) * 1.1 + Math.max(0, 19 - s.speed) * 0.09, 0, 1) * (s.pitch < -0.25 ? 0.2 : 1), s.hover * 0.85);
   s.flap += (flapTo - s.flap) * damp(4, dt);
 
   const cp = Math.cos(s.pitch); let vx = Math.sin(s.yaw) * cp * s.speed, vz = Math.cos(s.yaw) * cp * s.speed, vy = Math.sin(s.pitch) * s.speed + s.lift;
