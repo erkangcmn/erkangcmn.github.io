@@ -1,0 +1,31 @@
+name: profile
+# data/profile.json dosyasını GitHub profilinden günceller (katkılar, rozetler, depolar).
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency: profile
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: node tools/update-profile.mjs
+      - name: Commit and publish
+        run: |
+          git add data/profile.json
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Profil verisi güncellendi"
+          git push
+          # GITHUB_TOKEN ile atılan commit Pages derlemesini kendiliğinden başlatmaz
+          gh api -X POST "repos/${{ github.repository }}/pages/builds"
+        env:
+          GH_TOKEN: ${{ github.token }}

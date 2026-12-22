@@ -38,5 +38,7 @@ const io = new IntersectionObserver((entries) => {
 
 $("#year").textContent = new Date().getFullYear();
 renderBadges();
+// Güncel rozetler (tools/update-profile.mjs her gün çeker); okunamazsa yedek liste kalır.
+fetch("../data/profile.json").then((r) => (r.ok ? r.json() : null)).then((p) => { if (p) { mergeBadges(p.badges); renderBadges(); } }).catch(() => {});
 $("#projects-grid").innerHTML = SITE_PROJECTS.map((p) => card(p)).join("");
 document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
