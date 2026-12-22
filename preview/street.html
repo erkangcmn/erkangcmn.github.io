@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="tr"><head><link rel="icon" href="data:,"><meta charset="utf-8"><title>Sokak önizleme</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Chakra+Petch:wght@600;700&family=Press+Start+2P&display=swap">
+<style>body{margin:0;background:#222;overflow:hidden}</style></head>
+<body><script type="module">
+import * as THREE from "three";
+import { startPreview } from "../src/shared/preview.ts";
+import { buildStreet } from "../src/world/street.js";
+import { QUAY, WATER_Y } from "../src/shared/world.ts";
+const pv = await startPreview([-3, 1.65, 13.4], [30, 2.2, 19]);
+let built = false; Object.defineProperty(pv, "ready", { get: () => built, set() {} });
+THREE.ColorManagement.enabled = false; // ana sayfa ile aynı renk düzeni
+pv.renderer.shadowMap.enabled = false; pv.scene.backgroundIntensity = 0.42; pv.renderer.toneMappingExposure = 1.2; pv.sun.castShadow = false; pv.camera.fov = 50; pv.camera.updateProjectionMatrix();
+await Promise.all(["40px Bungee", '600 20px "Chakra Petch"', '20px "Press Start 2P"'].map((f) => document.fonts.load(f, "ĞİŞğış")));
+const profile = await fetch("/data/profile.json").then((r) => r.json()), level = +(new URLSearchParams(location.search).get("q") ?? 1);
+const LV = [{ grass: 0, leaves: 0.55, mirror: false }, { grass: 5000, leaves: 0.8, mirror: true }, { grass: 14000, leaves: 1, mirror: true }];
+const t0 = performance.now(), quality = { level, set: { ...LV[level] } };
+const street = buildStreet({ scene: pv.scene, quality, envMap: pv.scene.environment, profile, reduceMotion: false });
+pv.buildMs = performance.now() - t0; pv.street = street; pv.THREE = THREE;
+// deniz ve rıhtım yerine geçici zemin
+const flat = (w, d, x, y, z, c, r) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: 0 })); m.position.set(x, y, z); pv.scene.add(m); };
+flat(2400, 2400, 1200 + QUAY.x1, WATER_Y, 0, 0x101a26, 0.12); flat(QUAY.x1 - QUAY.x0, 60, 45, -0.01, 26, 0x4a4540, 0.6);
+pv.player = null; const cb = { walkers: [], horn() { pv.horns = (pv.horns || 0) + 1; }, kick() {}, goal() {}, camera: pv.camera };
+pv.updates.push((c) => { street.update(c.dt, c.t, pv.player, cb); if (street.mirror) street.mirror.visible = c.camera.position.z < 31; });
+setTimeout(() => { built = true; }, 1200);
+</script></body></html>

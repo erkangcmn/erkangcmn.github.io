@@ -1,8 +1,8 @@
-// GitHub profilindeki açık bilgileri data/profile.json'a yazar. .github/workflows/profile.yml her gün çalıştırır.
+// GitHub profilindeki açık bilgileri public/data/profile.json'a yazar. .github/workflows/profile.yml her gün çalıştırır.
 // Elle: GITHUB_TOKEN=$(gh auth token) node tools/update-profile.mjs
 import { readFile, writeFile } from "node:fs/promises";
 
-const USER = "erkangcmn", FILE = new URL("../data/profile.json", import.meta.url);
+const USER = "erkangcmn", FILE = new URL("../public/data/profile.json", import.meta.url);
 const old = await readFile(FILE, "utf8").then(JSON.parse).catch(() => ({}));
 const LEVEL = { NONE: 0, FIRST_QUARTILE: 1, SECOND_QUARTILE: 2, THIRD_QUARTILE: 3, FOURTH_QUARTILE: 4 };
 

@@ -1,0 +1,18 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><title>Hayvanlar · önizleme</title><body><script type="module">
+import * as THREE from "three";
+import { startPreview } from "/src/shared/preview.ts";
+import { Creature, Pigeons } from "/src/world/animals.js";
+const pv = await startPreview([1, 0.6, 1.2], [0, 0.2, 0]), Q = +(new URLSearchParams(location.search).get("q") ?? 1), fur = [0, 3, 7][Q];
+THREE.ColorManagement.enabled = false;
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0x4a4540, roughness: 0.9 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; pv.scene.add(floor);
+const t0 = performance.now(), list = [], add = (o, x, z, pose, extra = {}) => { const c = new Creature({ fur, ...o }); c.group.position.set(x, 0, z); c.pose = pose; Object.assign(c, extra); pv.scene.add(c.group); list.push(c); return c; };
+const T = { kind: "cat", name: "Tekir", coatName: "tekir" }, P = { kind: "cat", name: "Pamuk", coatName: "pamuk", eye: "amber" }, S = { kind: "cat", name: "Sarman", coatName: "sarman", eye: "amber" }, D = { kind: "dog", name: "Çomar", coatName: "comar" };
+// ön sıra: duruşlar; arka sıra: yerinde yürüyenler; en arka: köpek
+["stand", "sit", "lie", "sleep", "eat", "stretch", "groom", "stalk"].forEach((p, i) => add([T, P, S][i % 3], i * 0.7, 0, p));
+[0.5, 1.4, 3.1].forEach((v, i) => add([T, P, S][i], i * 0.9, -2, "stand", { speed: v })); add(T, 3.2, -2, "stand", { yawRate: 2.5, spin: true });
+["stand", "sit", "lie", "sleep", "sniff", "bow", "scratch", "carry"].forEach((p, i) => add(D, i * 1.5, -5, p, { wag: p === "stand" || p === "bow" ? 1 : 0 }));
+[0.95, 2.1, 4.4].forEach((v, i) => add(D, i * 1.8, -8, "stand", { speed: v }));
+const buildMs = performance.now() - t0, birds = Array.from({ length: 6 }, (_, i) => ({ x: i * 0.4, y: i > 2 ? 0.5 : 0, z: 2, pitch: 0, yaw: 0.6, roll: 0, st: i > 2 ? "fly" : "ground", flap: 0, fly: i > 2 ? 1 : 0, bob: 0, peck: i === 1 ? 1 : 0 })), flock = new Pigeons(6); pv.scene.add(flock.group);
+pv.updates.push(({ dt, t }) => { if (pv.freeze) dt = 0; for (const c of list) { if (c.spin) c.group.rotation.y += c.yawRate * dt; c.update(dt, pv.camera.position); } birds.forEach((b, i) => { b.flap = Math.sin(t * 20 + i * 2); if (i === 2) b.bob += dt * 3; }); flock.sync(birds, () => 0); });
+Object.assign(pv, { list, buildMs, tris: list.map((c) => [c.name, c.mesh.geometry.index.count / 3, c.shells.length]), pigeonTris: flock.triangles }); window.THREE = THREE;
+</script></body></html>

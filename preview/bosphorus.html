@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="tr">
+<head><meta charset="utf-8"><title>Boğaz önizlemesi</title><link rel="icon" href="data:,"></head>
+<body>
+<script type="module">
+  import * as THREE from "three";
+  import { startPreview } from "/src/shared/preview.ts";
+  import { loadSky } from "/src/shared/assets.ts";
+  import { STREET_RECT } from "/src/shared/world.ts";
+  import { createBosphorus } from "/src/bosphorus/index.ts";
+  const pv = await startPreview([60, 2, 18], [190, 8, -130]);
+  const level = Number(new URLSearchParams(location.search).get("q") ?? 1);
+  const bos = createBosphorus({ quality: { level }, sky: await loadSky() });
+  pv.scene.add(bos.root); pv.updates.push(bos.update);
+  // HDR gök çok parlak; ortam ışığı alacakaranlığa çekilir (ana sahnede de önerilir)
+  pv.scene.environmentIntensity = 0.3; pv.scene.background = null;
+  // Sokak yerine geçici zemin: yalnız önizlemede
+  const r = STREET_RECT, street = new THREE.Mesh(new THREE.PlaneGeometry(r.x1 - r.x0, r.z1 - r.z0).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x4a4650, roughness: 0.6 }));
+  street.position.set((r.x0 + r.x1) / 2, 0, (r.z0 + r.z1) / 2); street.receiveShadow = true; pv.scene.add(street);
+  pv.bos = bos; const info = pv.info; pv.info = () => ({ ...info(), ms: Math.round(bos.root.userData.buildMs) });
+</script>
+</body>
+</html>

@@ -30,7 +30,7 @@ export class Quality {
     this.set = { ...LEVELS[this.level] };
     this.dpr = Math.min(window.devicePixelRatio || 1, this.set.dpr);
     this.onDrop = () => {};
-    this.acc = 0; this.frames = 0; this.slow = 0;
+    this.acc = 0; this.frames = 0; this.slow = 0; this.late = 0; this.zone = ""; this.zones = {};
     renderer.setPixelRatio(this.dpr);
     if (this.set.bloom) this.initBloom();
   }
@@ -44,7 +44,7 @@ export class Quality {
   }
   resize(w, h) {
     this.renderer.setSize(w, h);
-    if (this.composer) { this.composer.setPixelRatio(this.dpr); this.composer.setSize(w, h); this.bloom.setSize(w * this.dpr / 2, h * this.dpr / 2); }
+    if (this.composer) { const d = this.renderer.getPixelRatio(); this.composer.setPixelRatio(d); this.composer.setSize(w, h); this.bloom.setSize(w * d / 2, h * d / 2); }
   }
   /** Bütün gölgelendiricileri paralel derletir; gerçekte çizilecek hedefin renk ayarıyla. */
   async compile() {
@@ -53,13 +53,30 @@ export class Quality {
     const done = r.compileAsync(this.scene, this.camera); r.setRenderTarget(null);
     await Promise.race([done, new Promise((q) => setTimeout(q, 20000))]);
   }
+  /** Sonradan sahneye girecek nesneleri, sahnenin ışıklarıyla arkada derletir. */
+  async compileExtra(root) {
+    const r = this.renderer; if (this.composer) r.setRenderTarget(this.composer.renderTarget1);
+    const done = r.compileAsync(root, this.camera, this.scene); r.setRenderTarget(null);
+    await Promise.race([done, new Promise((q) => setTimeout(q, 20000))]);
+  }
   render() { if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera); }
+  /** Salon, sokak, sahil ve uçuşun yükü farklıdır: çözünürlük yalnız zorlanan bölgede iner, çıkınca geri gelir. */
+  setZone(name) {
+    if (this.zone === name) return; this.zone = name; this.acc = this.frames = this.slow = 0; this.late = -1; this.applyDpr(); // geçişten sonraki ilk ölçüm sayılmaz
+  }
+  applyDpr() {
+    const d = Math.min(this.dpr, this.zones[this.zone] ?? 9); if (Math.abs(d - this.renderer.getPixelRatio()) < 0.01) return;
+    this.renderer.setPixelRatio(d); if (this.composer) this.composer.setPixelRatio(d);
+  }
   /** Üst üste iki yavaş ölçümde bir basamak iner; yukarı çıkmaz (gidip gelme takılma yaratır). */
   sample(dt) {
     if (dt > 0.25) return;
     this.acc += dt; this.frames++;
     if (this.acc < 1.5) return;
     const ms = this.acc / this.frames * 1000; this.acc = 0; this.frames = 0;
+    const now = this.renderer.getPixelRatio();
+    this.late = this.late < 0 ? 0 : ms > 19.4 ? this.late + 1 : 0;
+    if (this.late >= 2 && now > 0.81) { this.late = 0; this.zones[this.zone] = Math.max(0.8, now - (ms > 24 ? 0.2 : 0.1)); this.applyDpr(); return; }
     this.slow = ms > 23 ? this.slow + 1 : 0;
     if (this.slow >= 2) { this.slow = 0; this.drop(); }
   }
@@ -67,10 +84,10 @@ export class Quality {
     const s = this.set;
     if (this.composer && this.bloom.enabled) this.bloom.enabled = s.bloom = false; // composer kalır: kaldırmak her şeyi yeniden derletir
     else if (s.grass > 3000 || s.fur) { s.grass = Math.min(s.grass, 3000); s.fur = 0; }
-    else if (this.dpr > 1) { this.dpr = Math.max(1, this.dpr - 0.25); this.renderer.setPixelRatio(this.dpr); }
+    else if (this.dpr > 1) { this.dpr = Math.max(1, this.dpr - 0.25); this.applyDpr(); }
     else if (s.mirror) s.mirror = false;
     else if (s.grass) s.grass = 0;
-    else if (this.dpr > 0.7) { this.dpr -= 0.15; this.renderer.setPixelRatio(this.dpr); }
+    else if (this.dpr > 0.7) { this.dpr = Math.min(this.dpr, 0.8) - 0.1; this.applyDpr(); }
     else return;
     this.onDrop(s);
   }

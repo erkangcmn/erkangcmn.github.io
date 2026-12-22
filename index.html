@@ -72,7 +72,7 @@ button { font: inherit; color: inherit; }
 #hoverLabel i { font-style: normal; color: var(--amber); margin-right: 8px; }
 
 /* Makine çipleri */
-#chips { left: 0; right: 0; bottom: calc(14px + var(--safe-b)); display: flex; gap: 8px; justify-content: center; flex-wrap: nowrap;
+#chips { left: 0; right: 0; bottom: calc(14px + var(--safe-b)); display: flex; gap: 8px; justify-content: safe center; flex-wrap: nowrap;
   overflow-x: auto; padding: 4px calc(14px + var(--safe-r)) 4px calc(14px + var(--safe-l)); scrollbar-width: none; transition: opacity .3s, transform .3s; }
 #chips::-webkit-scrollbar { display: none; }
 .chip { flex: 0 0 auto; padding: 9px 13px; border-radius: 999px; border: 1px solid var(--line); background: rgba(10,10,18,.84);
@@ -204,7 +204,7 @@ body.gaming #chips, body.gaming #help, body.gaming #stick { display: none; }
 body.touch #stick { display: block; }
 body.touch #help { bottom: calc(196px + var(--safe-b)); }
 
-#toast { position: fixed; left: 50%; bottom: 118px; transform: translate(-50%, 10px); z-index: 6; max-width: 88vw; padding: 10px 16px; border-radius: 10px; font: 600 14px "Chakra Petch", sans-serif;
+#toast { position: fixed; left: 50%; bottom: 146px; transform: translate(-50%, 10px); z-index: 6; max-width: 88vw; padding: 10px 16px; border-radius: 10px; font: 600 14px "Chakra Petch", sans-serif;
   color: #fff; background: rgba(10,10,18,.82); border: 1px solid rgba(255,176,0,.45); opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 body.touch #toast { bottom: calc(240px + var(--safe-b)); }
@@ -226,6 +226,8 @@ body.touch #toast { bottom: calc(240px + var(--safe-b)); }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 .okbtn:disabled { opacity: .55; cursor: progress; }
+#veil { position: fixed; inset: 0; background: #05060c; opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 40; }
+#veil.on { opacity: 1; }
 </style>
 </head>
 <body>
@@ -312,6 +314,7 @@ body.touch #toast { bottom: calc(240px + var(--safe-b)); }
       <li>Her makine bir projedir. Ayrıntıları görmek için <b>jeton atmak zorunludur</b>.</li>
       <li>Arızalı makinelere jeton atmayınız. Atarsanız sorumluluk size aittir.</li>
       <li>Kapı açıktır: <b>sokağa çıkabilir</b>, parkta top oynayabilir, kedileri sevebilirsiniz. Mama kabı boş bırakılmaz.</li>
+      <li>Sokağın ucunda iskele vardır. Oradaki <b>ejderha</b> önce sevilir, sonra binilir; Boğaz turu halkalıdır.</li>
       <li>Sol arka köşedeki <b>Oyun Köşesi</b> gerçekten çalışır: jeton at, oyna, rekor kır.</li>
       <li>İşletme yeni projelere açıktır. Birlikte iş yapmak isteyenler <a href="https://github.com/erkangcmn" target="_blank" rel="noopener noreferrer">GitHub</a> ya da <a href="https://www.linkedin.com/in/erkangcmn/" target="_blank" rel="noopener noreferrer">LinkedIn</a> kasasına uğrasın.</li>
     </ol>

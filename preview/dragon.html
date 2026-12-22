@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="tr">
+<head><meta charset="utf-8"><link rel="icon" href="data:,"><title>Ejderha önizlemesi</title><style>body{margin:0;background:#1a1c2a}</style></head>
+<body>
+<script type="module">
+  import * as THREE from "three";
+  import { startPreview } from "/src/shared/preview.ts";
+  import { surface } from "/src/shared/assets.ts";
+  import { createDragon } from "/src/dragon/index.ts";
+  const pv = await startPreview([9, 3, 8], [0, 1.8, 0]);
+  const dragon = createDragon({ quality: { level: Number(new URLSearchParams(location.search).get("q") ?? 1) } });
+  dragon.root.rotation.y = -Math.PI / 2 - 0.35; // ana sahnedeki yön
+  pv.scene.add(dragon.root);
+  const g = new THREE.PlaneGeometry(60, 60); g.rotateX(-Math.PI / 2); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 18, uv.getY(i) * 18);
+  const ground = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ ...surface("concrete"), color: 0x8f8c90 })); ground.receiveShadow = true; pv.scene.add(ground);
+  const player = new THREE.Vector3(-7, 1.65, 2); pv.player = player; pv.pose = { speed: 14, pitch: 0, roll: 0, yawRate: 0, flap: 1, boost: false }; pv.ground = ground; pv.rider = false; pv.freeze = false;
+  /** Ejderha yerel uzayında kamera: ön +z. */
+  pv.cam = (e, l) => { const m = dragon.root.matrixWorld; pv.view(new THREE.Vector3(...e).applyMatrix4(m).toArray(), new THREE.Vector3(...l).applyMatrix4(m).toArray()); };
+  /** Başın yerel uzayında kamera (dondurulmuş karede yakın çekim). */
+  pv.headCam = (e, l = [0, 0, 0.6]) => { dragon.root.updateMatrixWorld(true); const m = pv.scene.getObjectByName("head").matrixWorld; pv.freeze = true; const cam = pv.cam; pv.cam = () => { pv.cam = cam; }; pv.view(new THREE.Vector3(...e).applyMatrix4(m).toArray(), new THREE.Vector3(...l).applyMatrix4(m).toArray()); };
+  pv.fly = (h = 14) => { dragon.setState("flying"); ground.visible = false; void h; };
+  /** Kameralar yansın diye n saniyeyi hızla ilerletir. */
+  pv.skip = (s) => { const c = { ...pv.ctx, player, dt: 1 / 60 }; for (let i = 0; i < s * 60; i++) { c.t += 1 / 60; dragon.update(c); } pv.ctx.t = c.t; };
+  const ctx = { ...pv.ctx, player }, wp = new THREE.Vector3(), look = new THREE.Vector3();
+  pv.updates.push((c) => {
+    ctx.dt = pv.freeze ? 0 : c.dt; ctx.t = pv.freeze ? ctx.t : c.t; dragon.setPose(pv.pose); dragon.update(ctx);
+    if (pv.rider) { dragon.root.updateMatrixWorld(true); dragon.saddle.getWorldPosition(wp); pv.camera.position.copy(wp); look.set(0, -0.12, 1).transformDirection(dragon.root.matrixWorld).add(wp); pv.camera.lookAt(look); }
+  });
+  pv.dragon = dragon; pv.THREE = THREE;
+</script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="data:,"><title>Uçuş önizlemesi</title>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>body{margin:0;overflow:hidden;background:#06070b}#toast{position:fixed;left:50%;bottom:118px;transform:translateX(-50%);z-index:6;padding:10px 16px;border-radius:10px;font:600 14px "Chakra Petch";color:#fff;background:rgba(10,10,18,.82);border:1px solid rgba(255,176,0,.45);opacity:0;transition:opacity .25s}#toast.show{opacity:1}#e{position:fixed;left:50%;top:60%;transform:translateX(-50%);z-index:6;color:#fff;font:700 15px "Chakra Petch";text-shadow:0 1px 4px #000}body.flying #e{display:none}#topright{position:fixed;top:14px;right:14px;width:146px;height:40px;border:1px dashed rgba(255,255,255,.3);border-radius:10px;z-index:10}</style></head>
+<body><div id="toast"></div><div id="topright"></div><div id="e">E: ejderhaya bin</div>
+<script type="module">
+// ?real=1: hazır olan gerçek ejderha/Boğaz modüllerini yükler; yoksa basit yer tutucular. ?touch=1, ?calm=1
+import * as THREE from "three";
+import { startPreview } from "/src/shared/preview.ts";
+import { WATER_Y, QUAY, PIER, MAIDEN_TOWER, BRIDGE, DRAGON_HOME, STREET_RECT, FAR_SHORE_X } from "/src/shared/world.ts";
+import { createFlight } from "/src/flight/index.ts";
+import { buildCourse } from "/src/flight/quests.ts";
+const P = new URLSearchParams(location.search), touch = P.has("touch") || matchMedia("(pointer: coarse)").matches; if (touch) document.body.classList.add("touch");
+const pv = await startPreview([38, 1.62, 26], [45, 1.6, 37]), { scene, camera } = pv;
+const mat = (c, r = 0.85, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+const box = (x0, x1, y0, y1, z0, z1, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m); o.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); o.receiveShadow = o.castShadow = true; scene.add(o); return o; };
+function stubWorld() {
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), mat(0x16283a, 0.16, 0.3)); water.rotation.x = -Math.PI / 2; water.position.y = WATER_Y; scene.add(water);
+  const stone = mat(0x7a7480), dark = mat(0x34313c), col = [];
+  box(-300, 34, -6, 0, -700, 700, dark); box(QUAY.x0, QUAY.x1, -6, 0, QUAY.z0, QUAY.z1, stone); box(PIER.x0, PIER.x1, 0, PIER.y, PIER.z0, PIER.z1, mat(0x5b4030));
+  for (let i = 0; i < 18; i++) box(STREET_RECT.x0 + (i % 6) * 16, STREET_RECT.x0 + (i % 6) * 16 + 13, 0, 10 + (i * 7 % 9), [-14, 24, 48][i / 6 | 0], [10, 44, 72][i / 6 | 0], mat(0x4c4250));
+  const T = MAIDEN_TOWER; box(T.x - 15, T.x + 15, -4, 2, T.z - 12, T.z + 12, stone); const tw = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 5, 18, 20), mat(0xd8cdbd)); tw.position.set(T.x, 10, T.z); const cone = new THREE.Mesh(new THREE.ConeGeometry(5.6, 7, 20), mat(0x4b5a66)); cone.position.set(T.x, 22, T.z); scene.add(tw, cone);
+  col.push({ kind: "circle", x: T.x, z: T.z, r: 5.5, y0: -4, y1: 25 }, { kind: "box", x0: T.x - 15, x1: T.x + 15, z0: T.z - 12, z1: T.z + 12, y0: -4, y1: 2 });
+  const steel = mat(0x8d93a5, 0.5, 0.4); box(20, 700, BRIDGE.deckY - 2, BRIDGE.deckY, BRIDGE.z - 9, BRIDGE.z + 9, steel); col.push({ kind: "box", x0: 20, x1: 700, y0: BRIDGE.deckY - 2, y1: BRIDGE.deckY + 1.5, z0: BRIDGE.z - 9, z1: BRIDGE.z + 9 });
+  for (const x of [110, 570]) for (const z of [-11, 11]) { box(x - 3, x + 3, -4, BRIDGE.towerH, BRIDGE.z + z - 2, BRIDGE.z + z + 2, steel); col.push({ kind: "box", x0: x - 3, x1: x + 3, z0: BRIDGE.z + z - 2, z1: BRIDGE.z + z + 2, y0: -4, y1: BRIDGE.towerH }); }
+  const hill = new THREE.Mesh(new THREE.PlaneGeometry(400, 1600, 20, 60).rotateX(-Math.PI / 2), mat(0x39443c)); const h = (x, z) => Math.max(0, Math.min(60, (x - FAR_SHORE_X) * 0.5) * (0.7 + 0.3 * Math.sin(z * 0.013))), a = hill.geometry.attributes.position; for (let i = 0; i < a.count; i++) a.setY(i, h(a.getX(i) + 820, a.getZ(i))); hill.geometry.computeVertexNormals(); hill.position.x = 820; scene.add(hill);
+  const g = { y: 0, water: false }; const ground = (x, z) => { if (x <= 34 || (x < QUAY.x1 && z > QUAY.z0 && z < QUAY.z1)) { g.y = 0; g.water = false; } else if (x > FAR_SHORE_X) { g.y = h(x, z); g.water = false; } else { g.y = WATER_Y; g.water = true; } return g; };
+  return { colliders: [], flightColliders: col, ground, update() {} };
+}
+function stubDragon() {
+  const root = new THREE.Group(), skin = mat(0x2f6d5b, 0.55), wingM = new THREE.MeshStandardMaterial({ color: 0x8d3b33, roughness: 0.7, side: THREE.DoubleSide });
+  const ell = (x, y, z, a, b, c) => { const o = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), skin); o.scale.set(a, b, c); o.position.set(x, y, z); o.castShadow = true; root.add(o); return o; };
+  ell(0, 1.5, 0, 0.95, 0.85, 2.3); ell(0, 2.0, 2.4, 0.45, 0.45, 1.1).rotation.x = -0.5; ell(0, 2.6, 3.6, 0.42, 0.36, 0.75); for (let i = 0; i < 6; i++) ell(0, 1.4 - i * 0.05, -2.2 - i * 0.75, 0.5 - i * 0.07, 0.42 - i * 0.055, 0.6);
+  for (const x of [-0.7, 0.7]) for (const z of [-1.2, 1.2]) ell(x, 0.6, z, 0.25, 0.65, 0.3);
+  const wings = [-1, 1].map((s) => { const g = new THREE.Group(); g.position.set(s * 0.6, 2, 0.5); const sh = new THREE.Shape(); sh.moveTo(0, 0.9); sh.quadraticCurveTo(3, 1.9, 6.4, 0.6); sh.quadraticCurveTo(5.2, -0.6, 4.4, -1.6); sh.quadraticCurveTo(3.4, -1.0, 2.6, -2.1); sh.quadraticCurveTo(1.4, -1.4, 0, -1.6); const w = new THREE.Mesh(new THREE.ShapeGeometry(sh, 10).rotateX(Math.PI / 2), wingM); w.scale.x = s; w.castShadow = true; g.add(w); root.add(g); return g; });
+  const saddle = new THREE.Object3D(); saddle.position.set(0, 3.3, 0.5); const hit = new THREE.Object3D(); root.add(saddle, hit); root.position.set(DRAGON_HOME.x, 0, DRAGON_HOME.z); root.rotation.y = DRAGON_HOME.yaw; scene.add(root);
+  let flap = 0, ph = 0, open = 0; const d = { root, saddle, hit, state: "idle", fires: 0, pet() {}, setState(x) { d.state = x; }, setPose(p) { flap = p.flap; }, breatheFire() { d.fires++; fire = 0.9; }, setQuality() {}, update(c) { ph += c.dt * (4 + 8 * flap); const air = d.state === "flying" || d.state === "landing"; open += ((air || d.state === "mounted" ? 1 : 0) - open) * Math.min(1, c.dt * 3); wings.forEach((g, i) => { const s = i ? 1 : -1; g.rotation.z = s * (Math.sin(ph) * (0.08 + 0.5 * flap) * open + (1 - open) * 1.2); }); fire -= c.dt; flame.visible = fire > 0; flame.scale.setScalar(0.7 + Math.random() * 0.3); } };
+  let fire = 0; const flame = new THREE.Mesh(new THREE.ConeGeometry(1.6, 12, 16, 1, true).rotateX(-Math.PI / 2).translate(0, 2.4, 10), new THREE.MeshBasicMaterial({ color: 0xff7a20, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); flame.visible = false; root.add(flame);
+  return d;
+}
+let bos, dragon; const real = P.has("real");
+const q = { level: 1 }, call = async (glob, name) => { const m = Object.values(glob)[0]; if (!m) return null; const mod = await m(), f = mod[name] ?? Object.entries(mod).find(([k, v]) => /^(create|build)/.test(k) && typeof v === "function")?.[1]; return f; };
+if (real) {
+  const b = await call(import.meta.glob("/src/bosphorus/index.ts"), "createBosphorus"), d = await call(import.meta.glob("/src/dragon/index.ts"), "createDragon"), o = { scene, renderer: pv.renderer, camera, quality: q, sky: scene.background, isTouch: touch, reduceMotion: false, sound: undefined };
+  if (b) { bos = await b(o); if (bos.root && !bos.root.parent) scene.add(bos.root); } if (d) { dragon = await d(o); if (!dragon.root.parent) scene.add(dragon.root); dragon.root.position.set(DRAGON_HOME.x, DRAGON_HOME.y, DRAGON_HOME.z); dragon.root.rotation.y = DRAGON_HOME.yaw; }
+}
+bos ??= stubWorld(); dragon ??= stubDragon();
+let toastT = 0; const toastEl = document.querySelector("#toast"), log = [], sounds = {};
+const count = (n) => () => (sounds[n] = (sounds[n] || 0) + 1);
+const flight = createFlight({ scene, camera, dom: document.body, dragon, colliders: bos.flightColliders, ground: bos.ground, isTouch: touch, reduceMotion: P.has("calm"), sound: { wing: count("wing"), ring: count("ring"), win: count("win"), fail: count("fail"), wind: count("wind") }, toast(t) { log.push(t); toastEl.textContent = t; toastEl.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove("show"), 2800); } });
+flight.onExit = (p) => { pv.exit = p.toArray(); const look = new THREE.Vector3(); camera.getWorldDirection(look); pv.controls.target.copy(camera.position).add(look); pv.controls.enabled = true; };
+pv.mount = () => { if (flight.active) return; pv.controls.enabled = false; pv.exit = null; flight.mount().then(() => (pv.mounted = true)); };
+addEventListener("keydown", (e) => { if (e.code === "KeyE" && !flight.active) pv.mount(); }); document.querySelector("#e").addEventListener("click", pv.mount);
+pv.speed = 1; pv.updates.push((c) => { for (let i = 0; i < pv.speed; i++) flight.update(c); dragon.update(c); c.player = flight.active ? flight.position : camera.position; bos.update(c); if (flight.active) pv.sun.target.position.copy(flight.position), pv.sun.position.copy(flight.position).addScaledVector(pv.sun.position.clone().sub(pv.controls.target), 1); });
+window.__rings = buildCourse(bos.flightColliders, bos.ground, WATER_Y); Object.assign(pv, { flight, dragon, bos, log, sounds, THREE });
+</script></body></html>

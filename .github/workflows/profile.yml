@@ -1,5 +1,5 @@
 name: profile
-# data/profile.json dosyasını GitHub profilinden günceller (katkılar, rozetler, depolar).
+# public/data/profile.json dosyasını GitHub profilinden günceller (katkılar, rozetler, depolar) ve siteyi yeniden yayınlar.
 on:
   schedule:
     - cron: "17 3 * * *"
@@ -7,25 +7,30 @@ on:
 permissions:
   contents: write
   pages: write
+  id-token: write
 concurrency: profile
 jobs:
   update:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      changed: ${{ steps.commit.outputs.changed }}
     env:
       GITHUB_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - run: node tools/update-profile.mjs
-      - name: Commit and publish
+      - id: commit
         run: |
-          git add data/profile.json
+          git add public/data/profile.json
           git diff --cached --quiet && exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Profil verisi güncellendi"
           git push
-          # GITHUB_TOKEN ile atılan commit Pages derlemesini kendiliğinden başlatmaz
-          gh api -X POST "repos/${{ github.repository }}/pages/builds"
-        env:
-          GH_TOKEN: ${{ github.token }}
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+  # GITHUB_TOKEN ile atılan commit başka workflow başlatmaz; yayını buradan çağırırız
+  deploy:
+    needs: update
+    if: needs.update.outputs.changed == 'true'
+    uses: ./.github/workflows/deploy.yml
