@@ -27,4 +27,6 @@ Erkan Göçmen'in kişisel portfolyo sitesi: https://erkangcmn.github.io/
 
 Kalite kademesi `?q=0`, `?q=1`, `?q=2` ile elle seçilebilir; kasan bir makinede `?q=0` en hafifidir. Kademe kare süresine göre kendiliğinden de iner: önce parlama, sonra açık havanın görüş mesafesi (`detail`), çimen ve tüy, en sonda çözünürlük. `?debug=1` test kancasını açar.
 
+Tarayıcı 3D'yi ekran kartı yerine işlemciyle çiziyorsa (Chrome'da donanım hızlandırma kapalıysa) salon açılmadan önce seçenek sunulur: klasik site ya da `?force3d=1` ile en hafif ayarlarla 3D. O ayarda piksel oranı 0,5'ten başlar, görüş mesafesi 0,12'ye iner, kenar yumuşatma kapalıdır.
+
 Uçuşta: `W A S D` yönlen, `Boşluk` kanat çırp, `Shift` hızlan, `X` havada askıda dur, `F` ateş, `Q` görevler, `C` kamera, `E` in.

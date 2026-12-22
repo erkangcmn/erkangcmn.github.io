@@ -169,6 +169,15 @@ button { font: inherit; color: inherit; }
 #error h2 { font: 400 14px/1.8 "Press Start 2P", monospace; color: #ff4a5e; margin: 0 0 14px; }
 #error p { color: var(--muted); max-width: 440px; line-height: 1.6; margin: 0 auto 16px; }
 #error a { color: var(--amber); }
+#slow { position: fixed; inset: 0; z-index: 60; display: none; place-items: center; padding: 24px; background: var(--bg); text-align: center; }
+#slow.show { display: grid; }
+#slow h2 { font: 400 14px/1.8 "Press Start 2P", monospace; color: var(--amber); margin: 0 0 14px; }
+#slow p { color: var(--muted); max-width: 470px; line-height: 1.6; margin: 0 auto 14px; }
+#slow .hint { font-size: 13px; opacity: .8; }
+#slow .row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 22px; }
+#slow .okbtn { display: inline-flex; align-items: center; text-decoration: none; }
+#slow .ghost { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 2px rgba(255,255,255,.18); }
+#slow .ghost:active { transform: none; box-shadow: inset 0 0 0 2px rgba(255,255,255,.18); }
 
 /* Fareyle bakış (imleç kilitliyken) nişangâhı */
 #crosshair { position: fixed; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; z-index: 9; pointer-events: none; display: none; }
@@ -327,6 +336,15 @@ body.touch #toast { bottom: calc(240px + var(--safe-b)); }
 </section>
 
 <div id="boot"><p>SALON HAZIRLANIYOR<br>LÜTFEN BEKLEYİN</p></div>
+<div id="slow" role="alert"><div>
+  <h2>SALON BURADA AĞIR ÇALIŞIR</h2>
+  <p>Tarayıcın 3D'yi ekran kartıyla değil işlemciyle çiziyor. Salon saniyede birkaç kare döner; projelerin hepsi klasik sitede eksiksiz duruyor.</p>
+  <p class="hint">Chrome'da düzeltmek için: <b>Ayarlar → Sistem → "Kullanılabilir olduğunda donanım hızlandırmayı kullan"</b> → aç ve tarayıcıyı yeniden başlat.</p>
+  <div class="row">
+    <a class="okbtn" href="klasik/">Klasik siteye geç</a>
+    <button class="okbtn ghost" id="slow3d" type="button">Yine de 3D'yi dene</button>
+  </div>
+</div></div>
 <div id="error" role="alert"><div>
   <h2>MAKİNE ÇALIŞMIYOR</h2>
   <p id="errorMsg">Tarayıcın 3D grafikleri (WebGL) çalıştıramadı ya da gerekli kütüphane yüklenemedi.</p>

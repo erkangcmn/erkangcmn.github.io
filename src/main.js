@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { Quality } from "./world/quality.js";
+import { Quality, isSoftwareGPU } from "./world/quality.js";
 import { buildStreet, FACE } from "./world/street.js";
 import { createOutdoors, setupAtmosphere, skyReady } from "./outdoors.js";
 import { buildLife } from "./world/life.js";
@@ -134,7 +134,8 @@ const Sound = {
 /* ─────────────────────────── başlangıç kontrolü ─────────────────────────── */
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+  // işlemciyle çizimde kenar yumuşatma pahalıya gelir, kapalı başlar
+  renderer = new THREE.WebGLRenderer({ antialias: !isSoftwareGPU(), powerPreference: "high-performance" });
 } catch (e) {
   fail("Tarayıcın WebGL'i başlatamadı. Donanım hızlandırmayı açmayı ya da başka bir tarayıcı denemeyi öneririm.");
   throw e;
@@ -4390,7 +4391,22 @@ function setDrawOrder(outside) {
 function singlePass(root) { root.traverse((o) => { for (const m of [].concat(o.material || [])) if (m.transparent && m.side === THREE.DoubleSide) m.forceSinglePass = true; }); }
 
 /* ─────────────────────────── başlat ─────────────────────────── */
+/** İşlemciyle çizen tarayıcıda salonu açmadan önce seçenek sunar; klasik site zaten eksiksiz. */
+function softwareGate() {
+  const p = new URLSearchParams(location.search);
+  let chose = false; try { chose = sessionStorage.getItem("ps-3d") === "1"; } catch { /* depolama kapalı */ }
+  if (chose || p.has("q") || p.has("force3d") || !isSoftwareGPU()) return false;
+  $("#boot").classList.add("out"); $("#slow").classList.add("show");
+  $("#slow3d").addEventListener("click", () => {
+    try { sessionStorage.setItem("ps-3d", "1"); } catch { /* depolama kapalı: adrese bayrak eklenir */ }
+    location.search = p.has("force3d") ? p.toString() : (p.toString() ? p.toString() + "&force3d=1" : "force3d=1");
+  });
+  $("#slow3d").focus();
+  return true;
+}
+
 (async function boot() {
+  if (softwareGate()) return;
   const g = mkCanvas(160, 160);
   const gi = g[1].createImageData(160, 160);
   for (let i = 0; i < gi.data.length; i += 4) { const v = Math.random() * 255; gi.data[i] = gi.data[i + 1] = gi.data[i + 2] = v; gi.data[i + 3] = 255; }
